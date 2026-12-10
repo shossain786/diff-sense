@@ -83,6 +83,7 @@ class SummaryPanel(private val project: Project) : JPanel(BorderLayout()) {
     private val changesModel = ChangesModel()
     private val showUnchanged = JBCheckBox("Show unchanged")
     /** Per-comparison: re-runs the current comparison; the Settings default and other comparisons are unaffected. */
+    internal val ignoreComments = JBCheckBox("Ignore comments")
     internal val ignoreCase = JBCheckBox("Ignore case").apply {
         toolTipText = "Don't count case-only differences in this comparison. Keys and element names stay case-sensitive."
     }
@@ -125,6 +126,7 @@ class SummaryPanel(private val project: Project) : JPanel(BorderLayout()) {
                 for (b in listOf(openDiff, swap, explainAi, copy, export)) add(b)
                 add(showUnchanged)
                 add(ignoreCase)
+                add(ignoreComments)
             })
         }
         add(header, BorderLayout.NORTH)
@@ -160,6 +162,9 @@ class SummaryPanel(private val project: Project) : JPanel(BorderLayout()) {
         export.addActionListener { current?.let { exportMarkdown(it) } }
         showUnchanged.addActionListener { current?.let { rebuild(it) } }
         // Fires on user clicks only (not on setSelected in update), so showing a result never re-runs it.
+        ignoreComments.addActionListener {
+            current?.let { DiffSenseRunner.rerun(project, it, it.forced, ignoreComments = ignoreComments.isSelected) }
+        }
         ignoreCase.addActionListener {
             current?.let { DiffSenseRunner.rerun(project, it, it.forced.copy(ignoreCase = ignoreCase.isSelected)) }
         }
@@ -171,7 +176,7 @@ class SummaryPanel(private val project: Project) : JPanel(BorderLayout()) {
         subtitle.text = "Select two files, right-click and choose \"Compare with DiffSense\"."
         stats.text = ""
         notes.text = ""
-        listOf(openDiff, swap, explainAi, copy, export, showUnchanged, ignoreCase).forEach { it.isEnabled = false }
+        listOf(openDiff, swap, explainAi, copy, export, showUnchanged, ignoreCase, ignoreComments).forEach { it.isEnabled = false }
     }
 
     fun update(a: Analysis) {
@@ -183,6 +188,24 @@ class SummaryPanel(private val project: Project) : JPanel(BorderLayout()) {
         ignoreCase.isSelected = a.options.ignoreCase == true
         // Java is compared by syntax, where case is significant; the option does not apply there.
         ignoreCase.isEnabled = r.format != Format.JAVA
+        when (r.format) {
+            Format.JAVA -> {
+                ignoreComments.isSelected = true
+                ignoreComments.isEnabled = false
+                ignoreComments.toolTipText = "Java is compared by syntax, which always leaves comments and Javadoc out."
+            }
+            Format.TEXT -> {
+                ignoreComments.isSelected = a.ignoreComments
+                ignoreComments.isEnabled = true
+                ignoreComments.toolTipText = "Leave out comment-only edits in this comparison, using the IDE's lexer for the language. " +
+                    "Code changes on a line with a comment still show. Linter and type-checker directives are kept."
+            }
+            else -> {
+                ignoreComments.isSelected = false
+                ignoreComments.isEnabled = false
+                ignoreComments.toolTipText = "Only for code and plain text files; ${r.format.id.uppercase()} is compared by content."
+            }
+        }
         title.text = "API Response Comparison"
         title.isVisible = api // the tool window already carries the "DiffSense" title
         if (api) {

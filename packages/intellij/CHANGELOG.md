@@ -4,6 +4,7 @@
 
 - New **Analyze with DiffSense** button in the IDE diff viewer (Git log, file history, commit, local changes): explains exactly the two versions shown, staged text and unsaved edits included, without opening another diff.
 - New **Ignore case** checkbox in the DiffSense tool window: re-runs the current comparison without counting case-only differences. It applies to that comparison only (the Settings default is unchanged), keeps the original spelling in the results, and never folds keys or element names (`"id"` and `"ID"` stay different). Not available for Java, where case is significant.
+- New **Ignore comments** checkbox in the DiffSense tool window, for code and text files: re-runs the current comparison without counting comment-only edits (line, block and documentation comments). Comments are found with the IDE's own lexer for the language, so comment markers inside strings are never touched; languages without one show the normal comparison and say so. A code change on a line with a comment still shows, results point at the original line numbers, and comments tools act on are kept (`# type: ignore`, `noqa`, `eslint-disable`, `@ts-ignore`, `//go:`, SQL hints, shebangs). Java already leaves comments out, so the box is shown ticked there.
 
 ## 0.4.0
 
