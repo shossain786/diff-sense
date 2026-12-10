@@ -21,7 +21,8 @@
             <li>Copy or export the summary as Markdown.</li>
         </ul>
         <p>Right-click one or two files in the Project view and choose <b>DiffSense | Compare with DiffSense</b>, or use
-        the DiffSense actions in the Tools menu.</p>
+        the DiffSense actions in the Tools menu. In any open diff (Git log, file history, commit, local changes), click
+        <b>Analyze with DiffSense</b> in the diff toolbar to explain exactly the two versions shown.</p>
         <p><b>Local by default:</b> no account and no telemetry, and your files are never uploaded. The one optional exception is <b>Explain Changes (AI)</b>, which only runs when you choose it: it sends a compact, truncated list of the changes the comparison found (not file contents) to Anthropic or Gemini, using your own API key from the IDE credential store.</p>
         <p><img src="https://raw.githubusercontent.com/shossain786/diff-sense/master/packages/intellij/media/intellij-diff.png" width="800" alt="The IDE's own diff viewer plus the DiffSense summary"/></p>
     ]]></description>
@@ -44,6 +45,13 @@
                 text="Compare with DiffSense" description="Compare two files and explain what changed" icon="/icons/diffsense.svg">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorTabPopupMenu" anchor="last"/>
+        </action>
+
+        <action id="DiffSense.AnalyzeCurrentDiff" class="com.razatech.diffsense.ide.AnalyzeCurrentDiffAction"
+                text="Analyze with DiffSense" icon="/icons/diffsense.svg"
+                description="Explain what changed in the diff that is open (Git history, commit, local changes), without reopening it">
+            <add-to-group group-id="Diff.ViewerToolbar" anchor="last"/>
+            <add-to-group group-id="Diff.EditorPopupMenu" anchor="last"/>
         </action>
 
         <group id="DiffSense.Group" text="DiffSense" popup="true" icon="/icons/diffsense.svg">

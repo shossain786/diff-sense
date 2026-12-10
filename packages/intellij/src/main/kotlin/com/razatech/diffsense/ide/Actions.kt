@@ -1,5 +1,6 @@
 package com.razatech.diffsense.ide
 
+import com.intellij.diff.tools.util.DiffDataKeys
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -126,6 +127,31 @@ class FormatFileAction : DumbAwareAction() {
             return
         }
         WriteCommandAction.runWriteCommandAction(project, "DiffSense: Format File", null, { doc.setText(formatted) })
+    }
+}
+
+/**
+ * Runs DiffSense on the diff that is already open (Git log or file history, commit, local changes, or any other
+ * two-sided diff). The sides are exactly what the viewer shows, staged text or unsaved edits included, and the
+ * viewer stays open: only the DiffSense tool window is filled.
+ */
+class AnalyzeCurrentDiffAction : DumbAwareAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(e: AnActionEvent) {
+        val request = e.getData(DiffDataKeys.DIFF_REQUEST)
+        e.presentation.isVisible = e.project != null && request != null
+        e.presentation.isEnabled = e.presentation.isVisible && DiffRequestSides.supports(request)
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        val request = e.getData(DiffDataKeys.DIFF_REQUEST) ?: return
+        if (!DiffRequestSides.supports(request)) {
+            DiffSenseRunner.notify(project, "DiffSense can only analyze a two-sided text diff.")
+            return
+        }
+        DiffSenseRunner.run(project, { DiffRequestSides.read(request) }, openDiff = false)
     }
 }
 
