@@ -24,8 +24,17 @@ import com.razatech.diffsense.engine.detectFormat
 import com.razatech.diffsense.engine.parseConfig
 import com.razatech.diffsense.engine.resolveOptions
 
-/** What the tool window needs to redo or swap a comparison. */
-class Analysis(val result: ComparisonResult, val left: Side, val right: Side, val forced: CompareOptions)
+/**
+ * What the tool window needs to redo or swap a comparison. [forced] are this comparison's own overrides;
+ * [options] are the options it actually ran with (settings, then `.diffsense.json`, then [forced]).
+ */
+class Analysis(
+    val result: ComparisonResult,
+    val left: Side,
+    val right: Side,
+    val forced: CompareOptions,
+    val options: CompareOptions = forced,
+)
 
 object DiffSenseRunner {
     /**
@@ -46,7 +55,7 @@ object DiffSenseRunner {
                         .overlay(resolveOptions(config, format))
                         .overlay(forced)
                     val result = compare(FileInput(left.name, left.text), FileInput(right.name, right.text), options)
-                    analysis = Analysis(result, left, right, forced)
+                    analysis = Analysis(result, left, right, forced, options)
                 } catch (e: IllegalArgumentException) {
                     error = e.message
                 } catch (e: Exception) {
@@ -76,6 +85,9 @@ object DiffSenseRunner {
 
     /** Re-runs the same comparison with the sides swapped (the left file is treated as the "before"). */
     fun swap(project: Project, a: Analysis) = run(project, { a.right to a.left }, a.forced)
+
+    /** Re-runs the same comparison (same text, no new diff window) with different per-comparison overrides. */
+    fun rerun(project: Project, a: Analysis, forced: CompareOptions) = run(project, { a.left to a.right }, forced, openDiff = false)
 
     private fun loadConfig(project: Project): DiffSenseConfig {
         val root = project.guessProjectDir() ?: return DiffSenseConfig()
