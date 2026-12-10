@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New **Analyze with DiffSense** button in the IDE diff viewer (Git log, file history, commit, local changes): explains exactly the two versions shown, staged text and unsaved edits included, without opening another diff.
+- New **Ignore case** checkbox in the DiffSense tool window: re-runs the current comparison without counting case-only differences. It applies to that comparison only (the Settings default is unchanged), keeps the original spelling in the results, and never folds keys or element names (`"id"` and `"ID"` stay different). Not available for Java, where case is significant.
+
 ## 0.4.0
 
 - New optional **Explain Changes (AI)**: Tools | DiffSense | Explain Changes (AI), or the Explain (AI) button in the tool window, explains the last comparison in plain language. Bring your own Anthropic or Gemini API key (kept in the IDE credential store; provider and model in Settings | Tools | DiffSense). Only a compact list of the changes is sent, never file contents, and nothing is sent until you run it. Same prompt as the CLI and VS Code extension.

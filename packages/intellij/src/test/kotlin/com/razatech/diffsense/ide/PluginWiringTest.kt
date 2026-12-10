@@ -197,4 +197,61 @@ class PluginWiringTest : BasePlatformTestCase() {
         assertEquals(true to true, presentation(request(f.create(project, "a"), f.create(project, "b"))))
         assertEquals(true to false, presentation(request(f.createEmpty(), f.createEmpty())))
     }
+
+    fun testIgnoreCaseSuppressesCaseOnlyLinesButKeepsOriginalSpelling() {
+        val left = com.razatech.diffsense.engine.FileInput("notes.txt", "Delivery status: pending\nOwner: Ann\n")
+        val right = com.razatech.diffsense.engine.FileInput("notes.txt", "DELIVERY STATUS: sent\nOWNER: ANN\n")
+        val r = com.razatech.diffsense.engine.compare(left, right, CompareOptions(ignoreCase = true))
+        val changed = r.changes.filter { it.kind != ChangeKind.UNCHANGED }
+        assertEquals(listOf("L1"), changed.map { it.path }) // the case-only line is not a change
+        assertEquals("Delivery status: pending", changed[0].before)
+        assertEquals("DELIVERY STATUS: sent", changed[0].after)
+        assertEquals(2, com.razatech.diffsense.engine.compare(left, right).changes.count { it.kind == ChangeKind.MODIFIED })
+    }
+
+    fun testIgnoreCaseNeverFoldsStructuredKeys() {
+        val r = com.razatech.diffsense.engine.compare(
+            com.razatech.diffsense.engine.FileInput("a.json", """{"id":1,"status":"OK"}"""),
+            com.razatech.diffsense.engine.FileInput("b.json", """{"ID":1,"status":"ok"}"""),
+            CompareOptions(ignoreCase = true),
+        )
+        val byKind = r.changes.filter { it.kind != ChangeKind.UNCHANGED }.groupBy({ it.kind }, { it.path })
+        assertEquals(mapOf(ChangeKind.REMOVED to listOf("id"), ChangeKind.ADDED to listOf("ID")), byKind)
+    }
+
+    fun testIgnoreCaseToggleRerunsOnlyThisComparison() {
+        val a = myFixture.addFileToProject("case-a.txt", "Delivery status: pending\n").virtualFile
+        val b = myFixture.addFileToProject("case-b.txt", "DELIVERY STATUS: pending\n").virtualFile
+        DiffSenseRunner.run(project, { Side.of(a, 1 shl 20) to Side.of(b, 1 shl 20) }, openDiff = false)
+        val session = DiffSenseSession.getInstance(project)
+        val first = session.last!!
+        assertNull(first.options.ignoreCase)
+        assertEquals(1, first.result.stats.modified)
+
+        val panel = SummaryPanel(project)
+        panel.update(first)
+        assertFalse(panel.ignoreCase.isSelected)
+        assertTrue(panel.ignoreCase.isEnabled)
+
+        DiffSenseRunner.rerun(project, first, first.forced.copy(ignoreCase = true))
+        val second = session.last!!
+        assertEquals(true, second.options.ignoreCase)
+        assertEquals(0, second.result.stats.modified)
+        assertNull("the Settings default must not change", DiffSenseSettings.getInstance().toOptions().ignoreCase)
+        panel.update(second)
+        assertTrue(panel.ignoreCase.isSelected)
+
+        // The choice is kept as this comparison's own override, so Swap sides re-runs with it.
+        assertEquals(true, second.forced.ignoreCase)
+    }
+
+    fun testIgnoreCaseIsDisabledForJava() {
+        val r = com.razatech.diffsense.engine.compare(
+            com.razatech.diffsense.engine.FileInput("A.java", "class A { int x = 1; }"),
+            com.razatech.diffsense.engine.FileInput("A.java", "class A { int x = 2; }"),
+        )
+        val panel = SummaryPanel(project)
+        panel.update(Analysis(r, Side("A.java", ""), Side("A.java", ""), CompareOptions()))
+        assertFalse(panel.ignoreCase.isEnabled)
+    }
 }
