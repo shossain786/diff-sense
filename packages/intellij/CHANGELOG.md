@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - New **Analyze with DiffSense** button in the IDE diff viewer (Git log, file history, commit, local changes): explains exactly the two versions shown, staged text and unsaved edits included, without opening another diff.
 - New **Ignore case** checkbox in the DiffSense tool window: re-runs the current comparison without counting case-only differences. It applies to that comparison only (the Settings default is unchanged), keeps the original spelling in the results, and never folds keys or element names (`"id"` and `"ID"` stay different). Not available for Java, where case is significant.
