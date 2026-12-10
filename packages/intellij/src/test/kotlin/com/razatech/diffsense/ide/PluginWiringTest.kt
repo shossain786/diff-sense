@@ -1,6 +1,13 @@
 package com.razatech.diffsense.ide
 
+import com.intellij.diff.DiffContentFactory
+import com.intellij.diff.contents.DiffContent
+import com.intellij.diff.requests.SimpleDiffRequest
+import com.intellij.diff.tools.util.DiffDataKeys
 import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileTypes.PlainTextFileType
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
@@ -15,7 +22,7 @@ import com.razatech.diffsense.engine.Format
 class PluginWiringTest : BasePlatformTestCase() {
     fun testActionsAreRegistered() {
         val am = ActionManager.getInstance()
-        for (id in listOf("DiffSense.CompareFiles", "DiffSense.CompareFilesMenu", "DiffSense.CompareApiResponses", "DiffSense.CompareClipboard", "DiffSense.CompareSelectedText", "DiffSense.FormatFile", "DiffSense.ExplainChanges", "DiffSense.Group")) {
+        for (id in listOf("DiffSense.CompareFiles", "DiffSense.CompareFilesMenu", "DiffSense.CompareApiResponses", "DiffSense.CompareClipboard", "DiffSense.CompareSelectedText", "DiffSense.FormatFile", "DiffSense.ExplainChanges", "DiffSense.AnalyzeCurrentDiff", "DiffSense.Group")) {
             assertNotNull("action $id is not registered", am.getAction(id))
         }
         assertEquals("Compare with DiffSense", am.getAction("DiffSense.CompareFiles").templatePresentation.text)
@@ -135,5 +142,59 @@ class PluginWiringTest : BasePlatformTestCase() {
         assertEquals(Format.EDIFACT, r.format)
         assertEquals(listOf("LOC[7].2.1"), r.changes.filter { it.kind == ChangeKind.MODIFIED }.map { it.path })
         assertEquals("high", r.impact?.id)
+    }
+
+    private fun request(left: DiffContent, right: DiffContent) = SimpleDiffRequest("diff", left, right, "HEAD~1", "HEAD")
+
+    fun testAnalyzeCurrentDiffReadsTheSidesShownIncludingUnsavedEdits() {
+        val f = DiffContentFactory.getInstance()
+        val file = myFixture.addFileToProject("config.json", """{"timeout":1}""").virtualFile
+        val doc = FileDocumentManager.getInstance().getDocument(file)!!
+        WriteCommandAction.runWriteCommandAction(project) { doc.setText("""{"timeout":2}""") } // unsaved
+        // Left: an old revision held in memory with no file name; right: the live editor document.
+        val req = request(f.create(project, """{"timeout":1}""", PlainTextFileType.INSTANCE), f.create(project, file))
+        assertTrue(DiffRequestSides.supports(req))
+        val (left, right) = com.intellij.openapi.application.runReadActionBlocking { DiffRequestSides.read(req) }
+        assertEquals("config.json", left.name)
+        assertEquals("config.json", right.name)
+        assertEquals("""{"timeout":2}""", right.text)
+
+        DiffSenseRunner.run(project, { DiffRequestSides.read(req) }, openDiff = false)
+        val r = DiffSenseSession.getInstance(project).last!!.result
+        assertEquals(Format.JSON, r.format)
+        assertEquals(listOf("timeout"), r.changes.filter { it.kind == ChangeKind.MODIFIED }.map { it.path })
+    }
+
+    fun testAnalyzeCurrentDiffNamesSidesByFileTypeWithoutAFile() {
+        val f = DiffContentFactory.getInstance()
+        val req = request(f.create(project, "a", PlainTextFileType.INSTANCE), f.create(project, "b", PlainTextFileType.INSTANCE))
+        val (left, _) = com.intellij.openapi.application.runReadActionBlocking { DiffRequestSides.read(req) }
+        assertEquals("diff.txt", left.name)
+    }
+
+    fun testAnalyzeCurrentDiffTreatsAMissingSideAsEmpty() {
+        val f = DiffContentFactory.getInstance()
+        val req = request(f.createEmpty(), f.create(project, "hello", PlainTextFileType.INSTANCE))
+        assertTrue(DiffRequestSides.supports(req))
+        val (left, right) = com.intellij.openapi.application.runReadActionBlocking { DiffRequestSides.read(req) }
+        assertEquals("", left.text)
+        assertEquals("hello", right.text)
+        assertFalse(DiffRequestSides.supports(request(f.createEmpty(), f.createEmpty())))
+        assertFalse(DiffRequestSides.supports(null))
+    }
+
+    fun testAnalyzeCurrentDiffIsOnlyShownInsideADiff() {
+        val action = AnalyzeCurrentDiffAction()
+        fun presentation(req: com.intellij.diff.requests.DiffRequest?): Pair<Boolean, Boolean> {
+            val b = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, project)
+            if (req != null) b.add(DiffDataKeys.DIFF_REQUEST, req)
+            val e = TestActionEvent.createTestEvent(action, b.build())
+            action.update(e)
+            return e.presentation.isVisible to e.presentation.isEnabled
+        }
+        val f = DiffContentFactory.getInstance()
+        assertEquals(false to false, presentation(null))
+        assertEquals(true to true, presentation(request(f.create(project, "a"), f.create(project, "b"))))
+        assertEquals(true to false, presentation(request(f.createEmpty(), f.createEmpty())))
     }
 }
