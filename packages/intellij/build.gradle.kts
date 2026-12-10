@@ -9,6 +9,10 @@ plugins {
 group = providers.gradleProperty("pluginGroup").get()
 version = providers.gradleProperty("pluginVersion").get()
 
+// Locally, build against the installed IDE. In CI (no IDE installed), pass -PideaVersion=… to download it instead.
+val ideaPath = providers.gradleProperty("ideaPath").orElse("/snap/intellij-idea-ultimate/current")
+val ideaVersion = providers.gradleProperty("ideaVersion")
+
 repositories {
     mavenCentral()
     intellijPlatform { defaultRepositories() }
@@ -16,8 +20,7 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        // Build against the locally installed IDE instead of downloading an SDK.
-        local(providers.gradleProperty("ideaPath").orElse("/snap/intellij-idea-ultimate/current"))
+        if (ideaVersion.isPresent) intellijIdea(ideaVersion.get()) else local(ideaPath)
         testFramework(TestFrameworkType.Platform)
     }
     implementation("org.snakeyaml:snakeyaml-engine:2.9")
@@ -42,7 +45,8 @@ intellijPlatform {
         }
     }
     pluginVerification {
-        ides { local(providers.gradleProperty("ideaPath").orElse("/snap/intellij-idea-ultimate/current")) }
+        // verifyPlugin runs locally only, against the installed IDE.
+        ides { if (!ideaVersion.isPresent) local(ideaPath) }
     }
 }
 
