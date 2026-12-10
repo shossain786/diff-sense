@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-11
+
+- Security update: the bundled XML and Java parsers now use patched dependencies (`lodash-es` 4.18.1 for GHSA-r5fr-rjxr-66jc and GHSA-xxjr-mmjv-4gpg, `fast-xml-parser` 5.12.1). No behaviour changes.
+
 ## 0.4.0 — 2026-10-28
 
 - "DiffSense: Explain Changes (AI)" explains the last comparison in plain language. It is opt-in, uses your own Anthropic or Gemini API key (`diffsense.ai.provider`; stored in secret storage; model via `diffsense.ai.model`), and sends only a compact list of the changes, not file contents. New command "Remove Stored AI API Key".
