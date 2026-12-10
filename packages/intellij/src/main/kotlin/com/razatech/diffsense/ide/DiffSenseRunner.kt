@@ -15,7 +15,10 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VfsUtil
+import com.razatech.diffsense.engine.Change
+import com.razatech.diffsense.engine.ChangeKind
 import com.razatech.diffsense.engine.CompareOptions
+import com.razatech.diffsense.engine.Format
 import com.razatech.diffsense.engine.ComparisonResult
 import com.razatech.diffsense.engine.DiffSenseConfig
 import com.razatech.diffsense.engine.FileInput
@@ -34,6 +37,8 @@ class Analysis(
     val right: Side,
     val forced: CompareOptions,
     val options: CompareOptions = forced,
+    /** "Ignore comments" was on for this comparison (results then describe the code with comments taken out). */
+    val ignoreComments: Boolean = false,
 )
 
 object DiffSenseRunner {
@@ -41,7 +46,13 @@ object DiffSenseRunner {
      * Compares in the background, then opens the IDE's native diff and fills the DiffSense tool window.
      * Files are read under a read action so unsaved editor text is what gets compared.
      */
-    fun run(project: Project, readSides: () -> Pair<Side, Side>, forced: CompareOptions = CompareOptions(), openDiff: Boolean = true) {
+    fun run(
+        project: Project,
+        readSides: () -> Pair<Side, Side>,
+        forced: CompareOptions = CompareOptions(),
+        openDiff: Boolean = true,
+        ignoreComments: Boolean = false,
+    ) {
         ProgressManager.getInstance().run(object : Task.Backgroundable(project, "DiffSense: analyzing…", false) {
             private var analysis: Analysis? = null
             private var error: String? = null
@@ -54,8 +65,12 @@ object DiffSenseRunner {
                     val options = DiffSenseSettings.getInstance().toOptions()
                         .overlay(resolveOptions(config, format))
                         .overlay(forced)
-                    val result = compare(FileInput(left.name, left.text), FileInput(right.name, right.text), options)
-                    analysis = Analysis(result, left, right, forced, options)
+                    val result = if (ignoreComments && format == Format.TEXT) {
+                        compareWithoutComments(project, left, right, options)
+                    } else {
+                        compare(FileInput(left.name, left.text), FileInput(right.name, right.text), options)
+                    }
+                    analysis = Analysis(result, left, right, forced, options, ignoreComments)
                 } catch (e: IllegalArgumentException) {
                     error = e.message
                 } catch (e: Exception) {
@@ -84,10 +99,37 @@ object DiffSenseRunner {
     }
 
     /** Re-runs the same comparison with the sides swapped (the left file is treated as the "before"). */
-    fun swap(project: Project, a: Analysis) = run(project, { a.right to a.left }, a.forced)
+    fun swap(project: Project, a: Analysis) = run(project, { a.right to a.left }, a.forced, ignoreComments = a.ignoreComments)
 
     /** Re-runs the same comparison (same text, no new diff window) with different per-comparison overrides. */
-    fun rerun(project: Project, a: Analysis, forced: CompareOptions) = run(project, { a.left to a.right }, forced, openDiff = false)
+    fun rerun(project: Project, a: Analysis, forced: CompareOptions, ignoreComments: Boolean = a.ignoreComments) =
+        run(project, { a.left to a.right }, forced, openDiff = false, ignoreComments = ignoreComments)
+
+    /**
+     * Line comparison of the code with comments taken out (see [CommentFilter]). Line numbers in the result are
+     * mapped back to the original files. Without a lexer for the language, the normal comparison runs and says so.
+     */
+    internal fun compareWithoutComments(project: Project, left: Side, right: Side, options: CompareOptions): ComparisonResult {
+        val lexLeft = CommentFilter.lexingFor(project, left.name)
+        val lexRight = CommentFilter.lexingFor(project, right.name)
+        if (lexLeft == null || lexRight == null) {
+            val plain = compare(FileInput(left.name, left.text), FileInput(right.name, right.text), options)
+            val name = if (lexLeft == null) left.name else right.name
+            return plain.copy(warnings = plain.warnings + "Ignore comments is not available for $name (the IDE has no lexer for its language), so comments are compared too.")
+        }
+        val a = CommentFilter.strip(left.text, lexLeft)
+        val b = CommentFilter.strip(right.text, lexRight)
+        val result = compare(FileInput(left.name, a.text), FileInput(right.name, b.text), options)
+        fun remap(c: Change): Change {
+            val n = c.path.removePrefix("L").toIntOrNull() ?: return c
+            val map = if (c.kind == ChangeKind.ADDED) b.lineMap else a.lineMap
+            return c.copy(path = "L${map.getOrElse(n - 1) { n }}")
+        }
+        return result.copy(
+            changes = result.changes.map(::remap),
+            warnings = result.warnings + "Comments are ignored: changes are shown without them.",
+        )
+    }
 
     private fun loadConfig(project: Project): DiffSenseConfig {
         val root = project.guessProjectDir() ?: return DiffSenseConfig()
