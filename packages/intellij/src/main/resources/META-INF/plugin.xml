@@ -13,7 +13,7 @@
             <li><b>API responses:</b> compare an expected response with an actual one (raw HTTP, JSON envelope or bare body)
                 and get a pass/fail verdict with every check listed.</li>
             <li><b>Impact estimates</b> (informational to critical) with the reason for each one.</li>
-            <li><b>Ignore rules</b> for paths, order, case and whitespace, in Settings or a project <code>.diffsense.json</code>.</li>
+            <li><b>Ignore rules</b> for paths, order, case and whitespace, in Settings or a project <code>.diffsense.json</code>. <b>Ignore case</b> and <b>Ignore comments</b> can also be switched on for a single comparison in the tool window.</li>
             <li><b>Java</b> is compared semantically, and test files get locator, wait and assertion rules with impact estimates: <code>By.id("login")</code> to <code>By.cssSelector(".login-button")</code>, a wait going from 10 to 20 seconds, a disabled test with its reason.</li>
             <li><b>EDIFACT</b> files are compared segment by segment (<code>NAD[BY]</code>, <code>LOC[7].2.1</code>), whether they arrive on one line or many.</li>
             <li><b>Format File</b> re-indents JSON and XML and splits EDIFACT into one segment per line, without changing any value.</li>
@@ -27,7 +27,7 @@
         <p><img src="https://raw.githubusercontent.com/shossain786/diff-sense/master/packages/intellij/media/intellij-diff.png" width="800" alt="The IDE's own diff viewer plus the DiffSense summary"/></p>
     ]]></description>
     <change-notes><![CDATA[
-        <b>0.4.0</b> Optional Explain Changes (AI): bring your own Anthropic or Gemini key; only a compact list of the changes is sent, never file contents.<br/><b>0.3.0</b> Java semantic comparison and test-automation rules (locators, waits, assertions, disabled tests, page-object locators, import version bumps).<br/><b>0.2.0</b> EDIFACT comparison, Format File (JSON, XML, EDIFACT), fix for a deprecated API usage reported for IntelliJ IDEA 2026.3.<br/><b>0.1.0</b> First release: text, JSON, YAML, XML and API response comparison, impact estimates, Markdown export.
+        <b>0.5.0</b> Analyze with DiffSense in the IDE diff viewer (Git log, file history, commit, local changes); per-comparison Ignore case and Ignore comments in the tool window.<br/><b>0.4.0</b> Optional Explain Changes (AI): bring your own Anthropic or Gemini key; only a compact list of the changes is sent, never file contents.<br/><b>0.3.0</b> Java semantic comparison and test-automation rules (locators, waits, assertions, disabled tests, page-object locators, import version bumps).<br/><b>0.2.0</b> EDIFACT comparison, Format File (JSON, XML, EDIFACT), fix for a deprecated API usage reported for IntelliJ IDEA 2026.3.<br/><b>0.1.0</b> First release: text, JSON, YAML, XML and API response comparison, impact estimates, Markdown export.
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
