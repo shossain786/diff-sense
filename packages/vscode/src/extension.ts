@@ -23,6 +23,7 @@ import {
 import { createHash, randomBytes } from 'node:crypto';
 import { renderPanelHtml } from './html.js';
 import { resolveTypedPath } from './paths.js';
+import { pickDiff } from './diffTab.js';
 import { statSync } from 'node:fs';
 
 const SCHEME = 'diffsense';
@@ -251,10 +252,33 @@ async function compareSelection(): Promise<void> {
   );
 }
 
-async function analyzeCurrentDiff(): Promise<void> {
+async function analyzeCurrentDiff(clicked?: unknown): Promise<void> {
+  const asDiff = (input: unknown) => (input instanceof vscode.TabInputTextDiff ? input : undefined);
+  const all = vscode.window.tabGroups.all.flatMap((g) => g.tabs.map((t) => asDiff(t.input)).filter((d): d is vscode.TabInputTextDiff => d !== undefined));
+  const diff = pickDiff(
+    asDiff(vscode.window.tabGroups.activeTabGroup.activeTab?.input),
+    all,
+    clicked instanceof vscode.Uri ? clicked : undefined,
+    (u) => u.toString(),
+  );
+  if (diff) return analyze(diff.original, diff.modified, false);
+  void vscode.window.showInformationMessage('DiffSense: open a diff editor first (or use "Compare Files").');
+}
+
+/** Source Control: opens the change's diff through the Git extension, then analyzes it. */
+async function analyzeScmChange(...states: unknown[]): Promise<void> {
+  const state = states.find((s): s is vscode.SourceControlResourceState => !!s && typeof s === 'object' && 'resourceUri' in s);
+  if (!state) return analyzeCurrentDiff();
+  await vscode.commands.executeCommand('git.openChange', state);
   const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   if (input instanceof vscode.TabInputTextDiff) return analyze(input.original, input.modified, false);
-  void vscode.window.showInformationMessage('DiffSense: open a diff editor first (or use "Compare Files").');
+  void vscode.window.showInformationMessage(`DiffSense: ${fileName(state.resourceUri)} has no earlier version to compare with (new or untracked file).`);
+}
+
+/** Walkthrough: compares the bundled Selenium test pair so the first run shows what DiffSense adds. */
+async function openSample(context: vscode.ExtensionContext): Promise<void> {
+  const dir = vscode.Uri.joinPath(context.extensionUri, 'media', 'samples');
+  await analyze(vscode.Uri.joinPath(dir, 'LoginTestOld.java'), vscode.Uri.joinPath(dir, 'LoginTestNew.java'), true);
 }
 
 /** Reformats a file in the editor (one undo step): indented JSON/XML/YAML, or one EDIFACT segment per line. */
@@ -434,6 +458,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('diffsense.compareSelection', compareSelection),
     vscode.commands.registerCommand('diffsense.formatFile', formatFile),
     vscode.commands.registerCommand('diffsense.analyzeCurrentDiff', analyzeCurrentDiff),
+    vscode.commands.registerCommand('diffsense.analyzeScmChange', analyzeScmChange),
+    vscode.commands.registerCommand('diffsense.openSample', () => openSample(context)),
     vscode.commands.registerCommand('diffsense.explainChanges', () => explainChanges(context)),
     vscode.commands.registerCommand('diffsense.clearApiKey', async () => {
       for (const k of Object.values(KEY_SECRETS)) await context.secrets.delete(k);

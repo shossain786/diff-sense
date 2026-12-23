@@ -20,7 +20,8 @@ Command Palette:
 | **DiffSense: Compare Files by Path** | Type or paste the source and destination paths (files or folders; relative paths resolve against the workspace, `~` works) |
 | **DiffSense: Compare Clipboard** | Compare the current file (or selection) with the clipboard |
 | **DiffSense: Compare Selected Text** | Select text, run it, select other text, run it again |
-| **DiffSense: Analyze Current Diff** | Summarize a diff editor that is already open |
+| **DiffSense: Analyze Current Diff** | Summarize a diff editor that is already open (also the lightbulb in any diff editor's title bar, and **Analyze with DiffSense** when you right-click a changed file in Source Control) |
+| **DiffSense: Try on a Sample Test Change** | Compare a bundled Selenium test pair to see what DiffSense reports (also in **Help → Welcome → Get started with DiffSense**) |
 
 The summary can be copied or exported as Markdown, for example to paste into a pull request.
 
