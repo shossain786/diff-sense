@@ -73,6 +73,17 @@
       {
         "command": "diffsense.analyzeCurrentDiff",
         "title": "Analyze Current Diff",
+        "category": "DiffSense",
+        "icon": "$(lightbulb)"
+      },
+      {
+        "command": "diffsense.analyzeScmChange",
+        "title": "Analyze with DiffSense",
+        "category": "DiffSense"
+      },
+      {
+        "command": "diffsense.openSample",
+        "title": "Try on a Sample Test Change",
         "category": "DiffSense"
       },
       {
@@ -115,6 +126,26 @@
         {
           "command": "diffsense.compareFiles",
           "group": "3_compare@9"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "diffsense.analyzeCurrentDiff",
+          "when": "isInDiffEditor",
+          "group": "navigation@-1"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "diffsense.analyzeScmChange",
+          "when": "scmProvider == git",
+          "group": "navigation@9"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "diffsense.analyzeScmChange",
+          "when": "false"
         }
       ]
     },
@@ -211,7 +242,63 @@
           "description": "Refuse to analyze files larger than this."
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "diffsense.gettingStarted",
+        "title": "Get started with DiffSense",
+        "description": "See what a change means, not just which lines moved.",
+        "steps": [
+          {
+            "id": "sample",
+            "title": "See what a test change means",
+            "description": "Open a real-looking Selenium test change. A line diff shows three edited lines; DiffSense tells you the timeout, the locator and the wait strategy changed, the assertion did not, and how risky that is.\n[Try the sample](command:diffsense.openSample)",
+            "media": {
+              "markdown": "media/walkthrough/sample.md"
+            },
+            "completionEvents": [
+              "onCommand:diffsense.openSample"
+            ]
+          },
+          {
+            "id": "diff",
+            "title": "Analyze any diff you are looking at",
+            "description": "In any diff editor, click the DiffSense lightbulb in the title bar. In Source Control, right-click a changed file and choose **Analyze with DiffSense**.\n[Open Source Control](command:workbench.view.scm)",
+            "media": {
+              "markdown": "media/walkthrough/diff.md"
+            },
+            "completionEvents": [
+              "onCommand:diffsense.analyzeCurrentDiff",
+              "onCommand:diffsense.analyzeScmChange"
+            ]
+          },
+          {
+            "id": "compare",
+            "title": "Compare two files or folders",
+            "description": "Right-click a file or folder in the Explorer and choose **Compare Files** or **Compare Folders**. JSON, XML, YAML, EDIFACT and Java are compared by structure, so reformatting and reordering are not reported as changes.\n[Compare Files](command:diffsense.compareFiles)",
+            "media": {
+              "markdown": "media/walkthrough/compare.md"
+            },
+            "completionEvents": [
+              "onCommand:diffsense.compareFiles",
+              "onCommand:diffsense.compareFolders"
+            ]
+          },
+          {
+            "id": "explain",
+            "title": "Optional: explain it in plain language",
+            "description": "After a comparison, **Explain Changes (AI)** asks Anthropic or Gemini (your own key) to explain the result. It sends only a compact list of the changes, never whole files. Everything else runs locally.\n[AI settings](command:workbench.action.openSettings?%5B%22diffsense.ai%22%5D)",
+            "media": {
+              "markdown": "media/walkthrough/explain.md"
+            },
+            "completionEvents": [
+              "onCommand:diffsense.explainChanges",
+              "onSettingChanged:diffsense.ai.provider"
+            ]
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
