@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-23
 
 - Analyze a diff where you are looking at it: a DiffSense button in the title bar of every diff editor, and **Analyze with DiffSense** in the context menu of changed files in Source Control (Git).
 - "Get started with DiffSense" walkthrough. Its first step compares a bundled Selenium test change (new command "DiffSense: Try on a Sample Test Change") to show locator, wait and assertion changes with impact in a few seconds.
